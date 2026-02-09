@@ -45,13 +45,29 @@ class ServiceWeibo {
       })
     ).json()
     return (((data?.cards?.[0]?.card_group || []) as Item[]).filter((e) => !e.pic.includes('stick')) || []).map(
-      (e) => ({
-        title: e.desc,
-        hot_value: typeof e.desc_extr === 'number'
+      (e) => {
+        const hotValue = typeof e.desc_extr === 'number'
           ? e.desc_extr
-          : parseInt(String(e.desc_extr).replace(/\D/g, '')) || 0,
-        link: `https://s.weibo.com/weibo?q=${encodeURIComponent(e.desc)}`,
-      }),
+          : parseInt(String(e.desc_extr).replace(/\D/g, '')) || null
+        const tag = (() => {
+          const icon = e.icon || ''
+          if (!icon) return null
+          if (icon.includes('new')) return '新'
+          if (icon.includes('hot')) return '热'
+          if (icon.includes('fei')) return '沸'
+          if (icon.includes('bao') || icon.includes('boom')) return '爆'
+          return null
+        })()
+        return {
+          title: e.desc,
+          tag,
+          hotValue,
+          hotValueDesc: hotValue ? `${hotValue}` : null,
+          cover: null as string | null,
+          detail: null as string | null,
+          link: `https://s.weibo.com/weibo?q=${encodeURIComponent(e.desc)}`,
+        }
+      },
     )
   }
 }
