@@ -1,27 +1,29 @@
-import { Common } from '../common.ts'
+import { Common, dayjs, TZ_SHANGHAI } from '../common.ts'
 
 import type { RouterMiddleware } from '@oak/oak'
 
 class ServiceWeibo {
-  COOKIE =
-    'SUB=_2AkMflEwGf8NxqwFRmvsXxG7ia4h2wwrEieKpyL3dJRM3HRl-yT9yqk4mtRB6NBRi6maz6YaTyfIClrCyCUrm0-7nB1R9; SUBP=0033WrSXqPxfM72-Ws9jqgMF55529P9D9WhR9EPgz3BDPWy-YHwFuiIb; MLOGIN=0; _T_WM=29824971760; XSRF-TOKEN=3e7411; WEIBOCN_FROM=1110006030; mweibo_short_token=0f127e0728; M_WEIBOCN_PARAMS=fid%3D106003type%253D25%2526t%253D3%2526disable_hot%253D1%2526filter_type%253Drealtimehot%26uicode%3D10000011'
-
   handle(): RouterMiddleware<'/weibo'> {
     return async (ctx) => {
-      const data = await this.#fetch()
+      const category = ctx.request.url.searchParams.get('category')?.trim() || ''
+      const all = await this.#fetch()
+      const data = category ? all.filter((e) => e.category === category) : all
 
       switch (ctx.state.encoding) {
         case 'text':
-          ctx.response.body = `微博实时热搜\n\n${data
-            .map((e, i) => `${i + 1}. ${e.title}`)
+          ctx.response.body = `${this.#title(category)}\n\n${data
+            .map((e, i) => `${i + 1}. ${e.title}${e.hotValueDesc ? ` (${e.hotValueDesc})` : ''}`)
             .slice(0, 20)
             .join('\n')}`
           break
 
         case 'markdown':
-          ctx.response.body = `# 微博实时热搜\n\n${data
+          ctx.response.body = `# ${this.#title(category)}\n\n${data
             .slice(0, 20)
-            .map((e, i) => `${i + 1}. [${e.title}](${e.link})`)
+            .map(
+              (e, i) =>
+                `${i + 1}. [${e.title}](${e.link})${e.hotValueDesc ? ` \`${e.hotValueDesc}\`` : ''}${e.category ? ` \`${e.category}\`` : ''}`,
+            )
             .join('\n')}`
           break
 
@@ -33,72 +35,75 @@ class ServiceWeibo {
     }
   }
 
+  #title(category: string) {
+    return category ? `微博实时热搜 · ${category}` : '微博实时热搜'
+  }
+
+  #formatHot(value: number | null | undefined): string | null {
+    if (!value || value < 0) return null
+    if (value < 10000) return String(value)
+    if (value < 1_0000_0000) return `${(value / 10000).toFixed(1).replace(/\.0$/, '')}万`
+    return `${(value / 1_0000_0000).toFixed(2).replace(/\.?0+$/, '')}亿`
+  }
+
   async #fetch() {
-    const api =
-      'https://m.weibo.cn/api/container/getIndex?containerid=106003type%3D25%26t%3D3%26disable_hot%3D1%26filter_type%3Drealtimehot'
-    const { data = {} } = await (
-      await fetch(api, {
-        headers: {
-          'User-Agent': Common.chromeUA,
-          Cookie: this.COOKIE,
-        },
-      })
-    ).json()
-    return (((data?.cards?.[0]?.card_group || []) as Item[]).filter((e) => !e.pic.includes('stick')) || []).map(
-      (e) => {
-        const hotValue = typeof e.desc_extr === 'number'
-          ? e.desc_extr
-          : parseInt(String(e.desc_extr).replace(/\D/g, '')) || null
-        const tag = (() => {
-          const icon = e.icon || ''
-          if (!icon) return null
-          if (icon.includes('new')) return '新'
-          if (icon.includes('hot')) return '热'
-          if (icon.includes('fei')) return '沸'
-          if (icon.includes('bao') || icon.includes('boom')) return '爆'
-          return null
-        })()
-        return {
-          title: e.desc,
-          tag,
-          hotValue,
-          hotValueDesc: hotValue ? `${hotValue}` : null,
-          cover: null as string | null,
-          detail: null as string | null,
-          link: `https://s.weibo.com/weibo?q=${encodeURIComponent(e.desc)}`,
-        }
+    const api = 'https://weibo.com/ajax/statuses/hot_band'
+    const response = await fetch(api, {
+      headers: {
+        'User-Agent': Common.chromeUA,
+        Accept: 'application/json, text/plain, */*',
+        Referer: 'https://weibo.com/hot/search',
       },
-    )
+    })
+    const { data = {} } = await response.json()
+    const list = (data?.band_list || []) as Item[]
+
+    return list.map((e) => {
+      const hotValue = typeof e.raw_hot === 'number' ? e.raw_hot : null
+      return {
+        title: e.word,
+        tag: e.label_name || null,
+        hotValue,
+        hotValueDesc: this.#formatHot(hotValue),
+        cover: null as string | null,
+        detail: e.detail_tag?.content || null,
+        link: `https://s.weibo.com/weibo?q=${encodeURIComponent(e.word_scheme || e.word)}`,
+        category: e.category || null,
+        fieldTag: e.field_tag || null,
+        onboardTime: e.onboard_time
+          ? dayjs.unix(e.onboard_time).tz(TZ_SHANGHAI).format('YYYY-MM-DD HH:mm:ss')
+          : null,
+      }
+    })
   }
 }
 
 export const serviceWeibo = new ServiceWeibo()
 
 interface Item {
-  icon?: string
-  icon_width?: number
-  itemid: string
-  actionlog: {
-    act_code: number
-    fid: string
-    luicode: string
-    lfid: string
-    uicode: string
-    act_type: number
-    ext: string
+  word: string
+  word_scheme: string
+  category: string
+  raw_hot: number
+  num: number
+  label_name: string
+  small_icon_desc?: string
+  is_new?: number
+  onboard_time: number
+  realpos: number
+  rank: number
+  field_tag: string
+  note: string
+  detail_tag?: {
+    read_score?: number
+    domain_score?: number
+    discuss_score?: number
+    search_score?: number
+    public_score?: number
+    quality_score?: number
+    content: string
   }
-  desc: string
-  card_type: number
-  pic: string
-  icon_height?: number
-  scheme: string
-  desc_extr?: number | string
-  promotion?: {
-    monitor_url: Array<{
-      third_party_click: string
-      third_party_show: string
-      type: string
-      monitor_name?: string
-    }>
-  }
+  topic_flag?: number
+  star_word?: number
+  fun_word?: number
 }
