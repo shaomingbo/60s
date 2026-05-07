@@ -10,7 +10,7 @@ class ServiceZhihuHot {
       switch (ctx.state.encoding) {
         case 'text':
           ctx.response.body = `知乎实时热搜\n\n${data
-            .map((e, i) => `${i + 1}. ${e.title} (${e.hot_value_desc})`)
+            .map((e, i) => `${i + 1}. ${e.title}${e.hotValueDesc ? ` (${e.hotValueDesc})` : ''}`)
             .slice(0, 20)
             .join('\n')}`
           break
@@ -20,7 +20,7 @@ class ServiceZhihuHot {
             .slice(0, 20)
             .map(
               (e, i) =>
-                `### ${i + 1}. [${e.title}](${e.link}) \`${e.hot_value_desc}\`\n\n${e.detail ? `${e.detail}\n\n` : ''}${e.cover ? `![${e.title}](${e.cover})\n\n` : ''}---\n`,
+                `### ${i + 1}. [${e.title}](${e.link})${e.hotValueDesc ? ` \`${e.hotValueDesc}\`` : ''}\n\n${e.detail ? `${e.detail}\n\n` : ''}${e.cover ? `![${e.title}](${e.cover})\n\n` : ''}---\n`,
             )
             .join('\n')}`
           break
@@ -38,18 +38,24 @@ class ServiceZhihuHot {
     const response = await fetch(api)
     const { data = [] } = await response.json()
 
-    return (data as Item[]).map((e) => ({
-      title: e.target.title,
-      detail: e.target.excerpt,
-      cover: e.children?.[0]?.thumbnail || '',
-      hot_value_desc: e.detail_text,
-      answer_cnt: e.target.answer_count,
-      follower_cnt: e.target.follower_count,
-      comment_cnt: e.target.comment_count,
-      created_at: e.target.created * 1000,
-      created: Common.localeTime(e.target.created * 1000),
-      link: e.target.url.replace('api.', 'www.').replace('questions', 'question'),
-    }))
+    return (data as Item[]).map((e) => {
+      const hotValueDesc = e.detail_text || null
+      const hotValueMatch = hotValueDesc?.match(/(\d+)/)?.[1]
+      const hotValue = hotValueMatch ? parseInt(hotValueMatch) * (hotValueDesc?.includes('万') ? 10000 : 1) : null
+      const tag = e.debut ? '新'
+        : e.card_label?.type === 'hot' ? '热'
+        : e.card_label?.type === 'boiling' ? '沸'
+        : null
+      return {
+        title: e.target.title,
+        tag,
+        hotValue,
+        hotValueDesc,
+        cover: e.children?.[0]?.thumbnail || null,
+        detail: e.target.excerpt || null,
+        link: e.target.url.replace('api.', 'www.').replace('questions', 'question'),
+      }
+    })
   }
 }
 

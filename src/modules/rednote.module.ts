@@ -26,15 +26,24 @@ class ServiceRednote {
 
       const apiData = (await response.json()) as RednoteRawResponse
 
-      const hotList: RednoteItem[] = apiData.data.items.map((item, idx) => {
+      const hotList = apiData.data.items.map((item) => {
+        const hotValue = parseInt(item.score) || null
+        const tag = (() => {
+          if (!item.icon) return null
+          const icon = item.icon.toLowerCase()
+          if (icon.includes('new') || icon.includes('xin')) return '新'
+          if (icon.includes('hot') || icon.includes('re')) return '热'
+          if (icon.includes('recommend') || icon.includes('jian')) return '荐'
+          return null
+        })()
         return {
-          rank: idx + 1,
           title: item.title,
-          score: item.score,
-          word_type: item.word_type,
-          work_type_icon: item.icon || '',
+          tag,
+          hotValue,
+          hotValueDesc: item.score || null,
+          cover: item.title_img || null,
+          detail: null as string | null,
           link: `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(item.title)}&type=51`,
-          // type: item.type,
         }
       })
 
@@ -42,7 +51,7 @@ class ServiceRednote {
         case 'text': {
           ctx.response.body = `小红书实时热点\n\n${hotList
             .slice(0, 20)
-            .map((e) => `${e.rank}. ${e.title} (${e.score})`)
+            .map((e, i) => `${i + 1}. ${e.title}${e.hotValueDesc ? ` (${e.hotValueDesc})` : ''}`)
             .join('\n')}`
           break
         }
@@ -50,7 +59,7 @@ class ServiceRednote {
         case 'markdown': {
           ctx.response.body = `# 小红书实时热点\n\n${hotList
             .slice(0, 20)
-            .map((e) => `${e.rank}. [${e.title}](${e}) \`${e.score}\``)
+            .map((e, i) => `${i + 1}. [${e.title}](${e.link})${e.hotValueDesc ? ` \`${e.hotValueDesc}\`` : ''}`)
             .join('\n')}`
           break
         }
@@ -65,15 +74,6 @@ class ServiceRednote {
 }
 
 export const serviceRednote = new ServiceRednote()
-
-interface RednoteItem {
-  title: string
-  word_type: string
-  score: string
-  rank: number
-  link: string
-  // type: string
-}
 
 interface RednoteRawResponse {
   success: boolean

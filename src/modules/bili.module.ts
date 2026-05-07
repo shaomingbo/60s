@@ -2,6 +2,15 @@ import { Common } from '../common.ts'
 
 import type { RouterMiddleware } from '@oak/oak'
 
+const BILI_TAG_MAP: Record<number, string> = {
+  4: '新',
+  5: '热',
+  7: '直播',
+  9: '梗',
+  11: '话题',
+  12: '独家',
+}
+
 class ServiceBili {
   handle(): RouterMiddleware<'/bili'> {
     return async (ctx) => {
@@ -46,6 +55,11 @@ class ServiceBili {
       return ((data?.trending?.list || []) as Item[]).map((item) => {
         return {
           title: item.keyword || item.show_name,
+          tag: BILI_TAG_MAP[item.word_type] || null,
+          hotValue: null as number | null,
+          hotValueDesc: null as string | null,
+          cover: null as string | null,
+          detail: null as string | null,
           link: `https://search.bilibili.com/all?keyword=${encodeURIComponent(item.keyword)}`,
         }
       })
@@ -56,6 +70,11 @@ class ServiceBili {
       return ((data?.list?.filter((e: any) => +e?.is_commercial === 0) || []) as Item[]).map((item) => {
         return {
           title: item.keyword || item.show_name,
+          tag: BILI_TAG_MAP[item.word_type] || null,
+          hotValue: null as number | null,
+          hotValueDesc: null as string | null,
+          cover: null as string | null,
+          detail: null as string | null,
           link: `https://search.bilibili.com/all?keyword=${encodeURIComponent(item.keyword)}`,
         }
       })
