@@ -33,7 +33,6 @@ import { serviceToutiao } from './modules/toutiao.module.ts'
 import { serviceWeather } from './modules/weather.module.ts'
 import { serviceWeibo } from './modules/weibo.module.ts'
 import { serviceZhihu } from './modules/zhihu.module.ts'
-import { serviceZhihuTopSearch } from './modules/zhihu-topsearch.module.ts'
 import { serviceDadJoke } from './modules/dad-joke/dad-joke.module.ts'
 import { serviceHackerNews } from './modules/hacker-news.module.ts'
 import { serviceRednote } from './modules/rednote.module.ts'
@@ -98,7 +97,6 @@ appRouter.get('/today-in-history', serviceTodayInHistory.handle())
 appRouter.get('/toutiao', serviceToutiao.handle())
 appRouter.get('/weibo', serviceWeibo.handle())
 appRouter.get('/zhihu', serviceZhihu.handle())
-appRouter.get('/zhihu/topsearch', serviceZhihuTopSearch.handle())
 appRouter.get('/lunar', serviceLunar.handle())
 appRouter.get('/ai-news', serviceAINews.handle())
 appRouter.get('/awesome-js', serviceAwesomeJs.handle())
