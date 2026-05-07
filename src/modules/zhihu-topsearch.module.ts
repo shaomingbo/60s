@@ -29,7 +29,7 @@ class ServiceZhihuTopSearch {
   }
 
   async #fetch() {
-    const api = 'https://www.zhihu.com/api/v4/search/recommend_query/v2'
+    const api = 'https://api.zhihu.com/search/recommend_query/v2'
     const response = await fetch(api, {
       headers: { 'User-Agent': Common.chromeUA },
     })
