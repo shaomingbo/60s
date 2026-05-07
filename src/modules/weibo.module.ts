@@ -7,7 +7,9 @@ class ServiceWeibo {
     return async (ctx) => {
       const category = ctx.request.url.searchParams.get('category')?.trim() || ''
       const all = await this.#fetch()
-      const data = category ? all.filter((e) => e.category === category) : all
+      const data = category
+        ? all.filter((e) => e.category?.split(',').map((c) => c.trim()).includes(category))
+        : all
 
       switch (ctx.state.encoding) {
         case 'text':
